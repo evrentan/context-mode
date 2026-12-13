@@ -271,6 +271,7 @@ describe("ADR-0018 build: manifests", () => {
     "hooks/claude-code.json",
     "hooks/codex.json",
     "hooks/copilot-cli.json",
+    "hooks/devin.json",
     "hooks/hooks.json",
     "hooks/kiro.json",
     "hooks/qwen.json",
@@ -723,6 +724,7 @@ describe("ADR-0019 build: host skills", () => {
     pi: "ctx_stats",
     opencode: "ctx_stats",
     omp: SHARED_STATS, // D-OMP-SKILLS-1: <plugin>/skills, bare ctx_stats
+    devin: "mcp__context-mode__ctx_stats", // D-DEVIN-ROW-1: hook tool_name mcp__context-mode__ctx_* (live)
   };
 
   test("[D-N5-SKILL-1] the built package's ctx-stats skill names each host's real tool once, never a doubled prefix", () => {

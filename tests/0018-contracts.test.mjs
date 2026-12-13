@@ -33,9 +33,9 @@ describe("ADR-0018: contracts (concurrent)", { concurrency: CONC }, () => {
 
     const SRC = join(dirname(fileURLToPath(import.meta.url)), "../src/core/contracts");
 
-    test("AGENT_IDS has the 10 agents in PRD §3 order, then omp as the 11th (ADR-0026 T17)", () => {
-      assert.deepEqual([...AGENT_IDS], ["claude-code", "codex", "gemini", "qwen", "copilot-cli", "vscode", "kiro", "zcode", "pi", "opencode", "omp"]);
-      assert.equal(AGENT_IDS.length, 11);
+    test("AGENT_IDS has the 10 agents in PRD §3 order, then omp as the 11th (ADR-0026 T17) and devin as the 12th (D-DEVIN-ROW-1)", () => {
+      assert.deepEqual([...AGENT_IDS], ["claude-code", "codex", "gemini", "qwen", "copilot-cli", "vscode", "kiro", "zcode", "pi", "opencode", "omp", "devin"]);
+      assert.equal(AGENT_IDS.length, 12);
     });
 
     test("TOOL_ORDER has the 9 tool names in order", () => {

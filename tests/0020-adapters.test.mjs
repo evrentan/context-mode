@@ -18,6 +18,7 @@ import * as kiro from "../src/adapters/kiro.ts";
 import * as zcode from "../src/adapters/zcode.ts";
 import * as pi from "../src/adapters/pi.ts";
 import * as opencode from "../src/adapters/opencode.ts";
+import * as devin from "../src/adapters/devin.ts";
 import { CLIENT_NAME_TO_PLATFORM } from "../src/core/contracts/client-map.ts";
 import { HOST_SHAPES, replyErrors, shapeErrors } from "../src/core/ops/hook-shape.ts";
 import { spawnSync } from "node:child_process";
@@ -56,6 +57,7 @@ describe("ADR-0020 adapters", () => {
       pi: ["in-process", "pi:ctx.cwd", "", "pi-flag", "none", 0, "deny-reason"],
       omp: ["in-process", "pi:ctx.cwd", "", "pi-flag", "none", 0, "deny-reason"], // ADR-0026 D-OMP-ROW-1
       opencode: ["in-process", "spawn-cwd", "", "opencode-cache", "none", 0, "deny-reason"],
+      devin: ["hooks+mcp", "spawn-cwd", "mcp__context-mode__", "pending-flag", "none", 5000, "deny-reason"], // D-DEVIN-ROW-1
     };
 
     const CLAUDE_NATIVE = { shell: ["Bash"], read: ["Read"], grep: ["Grep"], webfetch: ["WebFetch"], edit: ["Write", "Edit", "NotebookEdit"] };
@@ -73,6 +75,7 @@ describe("ADR-0020 adapters", () => {
       pi: { shell: ["bash", "powershell"], read: ["read"] }, // D-HA-PI-NAMES-1, D-R38-PI-PWSH-1
       omp: { shell: ["bash", "powershell"], read: ["read"] }, // ADR-0026: Pi tool names
       opencode: { shell: ["bash"], read: ["read"] }, // D-HF-OPENCODE-SHELL-1, D-R44-OC-READ-1
+      devin: { shell: ["exec"], read: ["read"], grep: ["grep"], webfetch: ["webfetch"], edit: ["edit", "write", "apply_patch"] }, // D-DEVIN-ROW-1: live tool names, devin 3000.16.16
     };
 
     const CLAUDE_EVENTS = { SessionStart: "SessionStart", UserPromptSubmit: "UserPromptSubmit", PreToolUse: "PreToolUse", PostToolUse: "PostToolUse" };
@@ -90,6 +93,7 @@ describe("ADR-0020 adapters", () => {
       omp: { SessionStart: "session_start", UserPromptSubmit: "input", PreToolUse: "tool_call", PostToolUse: "tool_result" },
       // Usage: OpenCode step-finish cost row (DEVIATIONS D-M5-arch-2).
       opencode: { SessionStart: "context", UserPromptSubmit: "prompt", PreToolUse: "execute.before", PostToolUse: "execute.after", PreCompact: "compaction", Usage: "step-finish" },
+      devin: { ...CLAUDE_EVENTS, PreCompact: "PreCompact" }, // D-DEVIN-ROW-1: no compact SessionStart source, pending flag
     };
 
     const MODULES = { "claude-code": claudeCode, codex, gemini, qwen, "copilot-cli": copilotCli, vscode, kiro, zcode, pi, opencode };
@@ -270,6 +274,7 @@ describe("ADR-0020 adapters", () => {
       pi: { kind: "in-process", path: "pi/index.js" },
       omp: { kind: "in-process", path: "omp/index.js" },
       opencode: { kind: "in-process", path: "opencode/plugin.js" },
+      devin: { kind: "home-file", path: ".config/devin/config.json" }, // D-DEVIN-ROW-1
     };
     const SKILL_CHANNEL = {
       "claude-code": { kind: "package", path: "skills" }, // D-R33-CC-SKILLS-1: shared with gemini and qwen
@@ -283,6 +288,7 @@ describe("ADR-0020 adapters", () => {
       pi: { kind: "package", path: "pi/skills" },
       omp: { kind: "package", path: "skills" }, // D-OMP-SKILLS-1
       opencode: { kind: "home-dir", path: ".config/opencode/skills" },
+      devin: { kind: "home-dir", path: ".config/devin/skills" }, // D-DEVIN-ROW-1
     };
 
     test("every row has a hookChannel and a skillChannel with a non-empty path (ADR-0020, no exception rows)", () => {
@@ -340,6 +346,7 @@ describe("ADR-0020 adapters", () => {
         zcode: ["hooks+mcp", "spawn-cwd", "mcp__context-mode__", "sessionstart", "none", "deny-reason"],
         pi: ["in-process", "pi:ctx.cwd", "", "pi-flag", "none", "deny-reason"],
         omp: ["in-process", "pi:ctx.cwd", "", "pi-flag", "none", "deny-reason"],
+        devin: ["hooks+mcp", "spawn-cwd", "mcp__context-mode__", "pending-flag", "none", "deny-reason"], // D-DEVIN-ROW-1
         opencode: ["in-process", "spawn-cwd", "", "opencode-cache", "none", "deny-reason"],
       };
       for (const r of ADAPTERS) {
@@ -2024,6 +2031,96 @@ describe("ADR-0020 adapters", () => {
 
     test("encode replace is a no-op on ZCode (no replace field documented)", () => {
       assert.deepEqual(encode({ ...pre, event: "PostToolUse" }, { kind: "replace", output: "x" }), { stdout: "", exitCode: 0 });
+    });
+  });
+
+  // D-DEVIN-ROW-1, D-DEVIN-REPLACE-1 (#1502): payloads as Devin CLI 3000.16.16 sent them live (hook_event_name, session_id,
+  // prompt_id, tool_name, tool_input, tool_use_id; no cwd; tool_response {success, output, error}).
+  describe("D-DEVIN-ROW-1 devin adapter", () => {
+    const { decode, encode, TOOL_NAME_PREFIX, PROJECT_DIR_ENV } = devin;
+    const base = { session_id: "d-1", prompt_id: "p-1" };
+    const withProject = (dir, fn) => {
+      const old = process.env[PROJECT_DIR_ENV];
+      process.env[PROJECT_DIR_ENV] = dir;
+      try { return fn(); } finally { if (old === undefined) delete process.env[PROJECT_DIR_ENV]; else process.env[PROJECT_DIR_ENV] = old; }
+    };
+
+    test("own prefix is mcp__context-mode__ (live hook tool_name mcp__context-mode__ctx_execute)", () => {
+      assert.equal(TOOL_NAME_PREFIX, "mcp__context-mode__");
+      assert.equal(PROJECT_DIR_ENV, "DEVIN_PROJECT_DIR");
+    });
+
+    test("decode takes cwd from DEVIN_PROJECT_DIR when the payload has none, and a payload cwd wins", () => {
+      withProject("/tmp/devin-proj", () => {
+        assert.deepEqual(decode({ ...base, hook_event_name: "SessionStart", source: "startup" }),
+          { event: "SessionStart", agent: "devin", sessionId: "d-1", cwd: "/tmp/devin-proj", source: "startup" });
+        assert.equal(decode({ ...base, cwd: "/tmp/other", hook_event_name: "SessionStart" }).cwd, "/tmp/other");
+      });
+    });
+
+    test("decode SessionStart keeps startup and resume; Devin has no compact source", () => {
+      withProject("/p", () => {
+        assert.equal(decode({ ...base, hook_event_name: "SessionStart", source: "resume" }).source, "resume");
+        assert.equal("source" in decode({ ...base, hook_event_name: "SessionStart", source: "compact" }), false);
+      });
+    });
+
+    test("decode UserPromptSubmit reads prompt (live payload also has source: user)", () => {
+      withProject("/p", () => assert.equal(decode({ ...base, hook_event_name: "UserPromptSubmit", prompt: "run tests", source: "user" }).prompt, "run tests"));
+    });
+
+    test("decode maps Devin native tools to canonical names and keeps the input and tool_use_id", () => {
+      withProject("/p", () => {
+        const ev = decode({ ...base, hook_event_name: "PreToolUse", tool_name: "exec", tool_input: { command: "cat big.log" }, tool_use_id: "tooluse_1" });
+        assert.deepEqual(ev.tool, { name: "exec", canonicalName: "Bash", input: { command: "cat big.log" }, callId: "tooluse_1" });
+        const names = { read: "Read", grep: "Grep", webfetch: "WebFetch", edit: "Edit", write: "Write", apply_patch: "Edit", glob: "glob" };
+        for (const [n, c] of Object.entries(names)) assert.equal(decode({ ...base, hook_event_name: "PreToolUse", tool_name: n, tool_input: {} }).tool.canonicalName, c, n);
+      });
+    });
+
+    test("decode maps the own prefix to bare ctx_* and another server to mcp:<server>:<tool>", () => {
+      withProject("/p", () => {
+        assert.equal(decode({ ...base, hook_event_name: "PreToolUse", tool_name: "mcp__context-mode__ctx_execute", tool_input: {} }).tool.canonicalName, "ctx_execute");
+        assert.equal(decode({ ...base, hook_event_name: "PreToolUse", tool_name: "mcp__github__create_issue", tool_input: {} }).tool.canonicalName, "mcp:github:create_issue");
+      });
+    });
+
+    test("decode PostToolUse reads {success, output, error}: output, or the error text on failure", () => {
+      withProject("/p", () => {
+        const ok = decode({ ...base, hook_event_name: "PostToolUse", tool_name: "exec", tool_input: { command: "echo hi" },
+          tool_response: { success: true, output: "Output from command in shell d1:\nhi\n\n\nExit code: 0", error: null } });
+        assert.deepEqual(ok.result, { isError: false, bytes: 50, text: "Output from command in shell d1:\nhi\n\n\nExit code: 0" });
+        const bad = decode({ ...base, hook_event_name: "PostToolUse", tool_name: "read", tool_input: {}, tool_response: { success: false, output: "", error: "no such file" } });
+        assert.deepEqual(bad.result, { isError: true, bytes: 12, text: "no such file" });
+      });
+    });
+
+    test("decode PreCompact (pending flag); throws on unknown events, missing fields and non-objects", () => {
+      withProject("/p", () => {
+        assert.equal(decode({ ...base, hook_event_name: "PreCompact", context_usage_percent: 91 }).event, "PreCompact");
+        assert.throws(() => decode({ ...base, hook_event_name: "SessionTitle" }), /devin: unknown hook event SessionTitle/);
+        assert.throws(() => decode({ ...base }), /devin: missing required field hook_event_name/);
+        assert.throws(() => decode({ ...base, hook_event_name: "PreToolUse" }), /devin: missing required field tool_name/);
+        assert.throws(() => decode(null));
+        assert.throws(() => decode([1]));
+      });
+    });
+
+    const post = { event: "PostToolUse", agent: "devin", sessionId: "d-1", cwd: "/p", tool: { name: "exec", canonicalName: "Bash", input: { command: "cat big" } } };
+
+    test("encode hint and deny are the Claude hookSpecificOutput replies Devin honoured live", () => {
+      const pre = { ...post, event: "PreToolUse" };
+      assert.deepEqual(JSON.parse(encode(pre, { kind: "hint", text: "prefer ctx_execute", onceKey: "k" }).stdout),
+        { hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: "prefer ctx_execute" } });
+      assert.deepEqual(JSON.parse(encode(pre, { kind: "deny", reason: "why", rewritten: "node /x/run.mjs" }).stdout),
+        { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "node /x/run.mjs\nwhy" } });
+      assert.deepEqual(encode(pre, { kind: "allow" }), { stdout: "", exitCode: 0 });
+    });
+
+    test("encode replace sends updatedToolOutput as a plain string on PostToolUse only (D-DEVIN-REPLACE-1)", () => {
+      assert.deepEqual(encode(post, { kind: "replace", output: "Cut, 9 B." }),
+        { stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", updatedToolOutput: "Cut, 9 B." } }), exitCode: 0 });
+      assert.deepEqual(encode({ ...post, event: "PreToolUse" }, { kind: "replace", output: "x" }), { stdout: "", exitCode: 0 });
     });
   });
 

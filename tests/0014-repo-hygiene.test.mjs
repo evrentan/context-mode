@@ -802,7 +802,7 @@ describe("ADR-0013 repo: scheduled workflows", () => {
     assert.ok(!shared.includes('spawnSync("omp"'), "shared file never spawns omp");
   });
 
-  test("ci.yml: the windows-hosts job installs OMP 18.20.0 with its own script before the 11-agent matrix (D-OMP-CI-2)", () => {
+  test("ci.yml: the windows-hosts job installs OMP 18.20.0 with its own script before the 12-agent matrix (D-OMP-CI-2)", () => {
     const l = lines(read(".github/workflows/ci.yml"));
     const job = l.indexOf("windows-hosts:");
     const matrix = l.indexOf("- run: node e2e/checks/windows-hosts.mjs");
@@ -1268,7 +1268,7 @@ describe("ADR-0015 repo: README agent lines", () => {
 
   test("readme-agents: every host row says it has hooks, from its hookChannel in table.ts", () => {
     const rows = agentRows();
-    assert.equal(rows.length, 11); // omp is the 11th (ADR-0026 M8, D-OMP-DOCS-1)
+    assert.equal(rows.length, 12); // omp is the 11th (ADR-0026 M8, D-OMP-DOCS-1), devin the 12th (D-DEVIN-ROW-1)
     for (const r of rows) {
       const a = ADAPTERS.find((x) => x.id === r.id);
       assert.ok(a.hookChannel, `${r.id} has a hookChannel`);
@@ -1655,9 +1655,9 @@ describe("ADR-0015 repo: README thesis, links and figures (D-README-THESIS-1)", 
     assert.ok(!out.includes('"docs'), "OUT_FILES names a docs path");
   });
 
-  test("README line cap is 700 (D-TIC-README-3, was 650 by D-TIC-README-1, 600 by D-README-DWELL-1, 400 before) and its DEVIATIONS row quotes the owner", async () => {
+  test("README line cap is 721 (D-DEVIN-README-1, was 700 by D-TIC-README-3, 650 by D-TIC-README-1, 600 by D-README-DWELL-1, 400 before) and its DEVIATIONS row quotes the owner", async () => {
     const { README_MAX_LINES } = await import("../src/core/contracts/constants.ts");
-    assert.equal(README_MAX_LINES, 700);
+    assert.equal(README_MAX_LINES, 721);
     const rows = readRepo("docs/architecture/modules/DEVIATIONS.md").split("\n").filter((l) => l.includes("(D-README-THESIS-1)")); // the row id; later rows may name it in their text
     assert.equal(rows.length, 1);
     assert.ok(rows[0].includes("akademik bir tez"));

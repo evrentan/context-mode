@@ -161,5 +161,18 @@
       "sessionId": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
       "cwd": "/tmp/project"
     }
+  },
+  "devin": {
+    "event": "PreToolUse",
+    "payload": {
+      "hook_event_name": "PreToolUse",
+      "session_id": "dddddddd-dddd-dddd-dddd-dddddddddddd",
+      "prompt_id": "pppppppp",
+      "tool_name": "exec",
+      "tool_input": {
+        "command": "echo gp3-fixture-probe"
+      },
+      "tool_use_id": "tooluse_dddddddd"
+    }
   }
 }

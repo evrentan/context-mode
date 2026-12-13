@@ -2948,6 +2948,8 @@ describe("PRD-v2 section 10: saving decision per host (ADR-0020)", () => {
   const SAVING = {
     "claude-code": "R", codex: "D", gemini: "R", qwen: "D", "copilot-cli": "R",
     vscode: "D", kiro: "D", zcode: "D", pi: "R", opencode: "R", omp: "R", // omp R: Pi tool_result rewrite (ADR-0026); opencode R: D-R54-OC-REPLACE-1 (#1347)
+
+    devin: "R", // D-DEVIN-REPLACE-1: PostToolUse updatedToolOutput, live on devin 3000.16.16
   };
   // D-M3-F-9: a hook or detached write keeps its DB handle open by design (A21), and Windows cannot delete
   // an open file, so temp cleanup there is best-effort. The assertions are unchanged.
@@ -3524,7 +3526,7 @@ describe("PRD-v2 section 10: hint throttle", { concurrency: CONC }, () => {
 // serial: tests set process.env.HOME and REQUIRE_SECURITY_ENV
 describe("PRD-v2 section 10: host tool names in hook output", () => {
   // Hook texts name tools the way the host calls them: row.toolNamePrefix + ctx_*. A bare ctx_search on Gemini
-  // (mcp_context-mode_ctx_search) names a tool the model cannot call. Covers the 11 hosts and every hook text
+  // (mcp_context-mode_ctx_search) names a tool the model cannot call. Covers the 12 hosts and every hook text
   // that names a tool: Read deny, parse-error deny, policy-unreadable deny, the replace handle line, the
   // compact state block and the pointer line. DEVIATIONS D-HL-NAMES-1.
   function rmTemp(dir) {
@@ -3550,12 +3552,12 @@ describe("PRD-v2 section 10: host tool names in hook output", () => {
     event: "PreToolUse", agent: row.id, sessionId: "s1", cwd, tool: { name, canonicalName, input },
   });
 
-  test("all 11 hosts: the Read deny names <prefix>ctx_execute", () => {
+  test("all 12 hosts: the Read deny names <prefix>ctx_execute", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "cm-names-"));
     try {
       const big = path.join(dir, "big.log");
       writeFileSync(big, "x".repeat(300 * 1024));
-      assert.equal(ADAPTERS.length, 11); // ADR-0026 T18: omp is the 11th row
+      assert.equal(ADAPTERS.length, 12); // ADR-0026 T18: omp is the 11th row; D-DEVIN-ROW-1: devin the 12th
       for (const row of ADAPTERS) {
         const d = decide(ev(row, dir, "Read", "Read", { file_path: big }), row, []);
         assert.equal(d.kind, "deny", row.id);
@@ -3568,7 +3570,7 @@ describe("PRD-v2 section 10: host tool names in hook output", () => {
     }
   });
 
-  test("all 11 hosts: parse-error and policy-unreadable denies name <prefix>ctx_*", () => {
+  test("all 12 hosts: parse-error and policy-unreadable denies name <prefix>ctx_*", () => {
     const old = process.env[REQUIRE_SECURITY_ENV];
     try {
       for (const row of ADAPTERS) {

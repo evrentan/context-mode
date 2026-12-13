@@ -104,6 +104,8 @@ describe("PRD-v2 section 10: seeded hook fuzz on every host", () => {
     opencode: { keys: [{ event: "type", session: "sessionID", tool: "tool", input: "args", result: "output", prompt: "message", cwd: "directory" }], events: ["context", "prompt", "execute.before", "execute.after", "compaction", "step-finish"] },
   };
   SPEC.omp = SPEC.pi; // ADR-0026 (D-OMP-ROW-1): OMP sends the Pi wire
+  // D-DEVIN-ROW-1: Devin CLI 3000.16.16 sends the Claude snake_case keys (no cwd; the decode falls back to DEVIN_PROJECT_DIR).
+  SPEC.devin = { keys: [SNAKE], events: [...CLAUDE_EVENTS, "PreCompact"] };
   const PLAIN = new Set(["kiro", "pi", "opencode", "omp"]); // plain text hosts: deny by exit code 2 and text
   const PRE_TOOL = new Set(["PreToolUse", "preToolUse", "BeforeTool", "tool_call", "execute.before"]);
 
@@ -358,7 +360,7 @@ describe("PRD-v2 section 10: seeded hook fuzz on every host", () => {
       const ok = keys.every((k) => ["hookSpecificOutput", "decision", "reason"].includes(k));
       return ok ? "" : "gemini unknown output keys " + keys.join(",");
     }
-    // claude-code, codex, qwen, zcode, vscode: {hookSpecificOutput:{hookEventName, ...}}
+    // claude-code, codex, qwen, zcode, vscode, devin: {hookSpecificOutput:{hookEventName, ...}}
     if (!(keys.length === 1 && keys[0] === "hookSpecificOutput" && isObj(j.hookSpecificOutput) && typeof j.hookSpecificOutput.hookEventName === "string")) return host + " output is not {hookSpecificOutput:{hookEventName}}: " + stdout.slice(0, 120);
     return "";
   }

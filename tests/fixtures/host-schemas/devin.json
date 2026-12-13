@@ -1,0 +1,181 @@
+{
+  "host": "devin",
+  "source": "Devin CLI 3000.16.16: docs.devin.ai/cli/extensibility/hooks/overview (decision approve|block, reason, hookSpecificOutput hookEventName, additionalContext, updatedInput) and live replies on 3000.16.16 (#1502): PreToolUse hookSpecificOutput.permissionDecision deny + permissionDecisionReason blocks the tool, PostToolUse hookSpecificOutput.updatedToolOutput (string) replaces the output, additionalContext reaches the model on SessionStart, UserPromptSubmit and PostToolUse.",
+  "output": {
+    "PreToolUse": {
+      "title": "Devin CLI 3000.16.16 PreToolUse reply",
+      "definitions": {
+        "Specific": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "hookEventName": {
+              "type": "string",
+              "const": "PreToolUse"
+            },
+            "permissionDecision": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "deny",
+                "ask"
+              ]
+            },
+            "permissionDecisionReason": {
+              "type": "string"
+            },
+            "updatedInput": {
+              "type": "object"
+            },
+            "additionalContext": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hookEventName"
+          ]
+        }
+      },
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "type": "string",
+          "enum": [
+            "approve",
+            "block"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "hookSpecificOutput": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Specific"
+            }
+          ]
+        }
+      }
+    },
+    "PostToolUse": {
+      "title": "Devin CLI 3000.16.16 PostToolUse reply",
+      "definitions": {
+        "Specific": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "hookEventName": {
+              "type": "string",
+              "const": "PostToolUse"
+            },
+            "additionalContext": {
+              "type": "string"
+            },
+            "updatedToolOutput": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hookEventName"
+          ]
+        }
+      },
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hookSpecificOutput": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Specific"
+            }
+          ]
+        }
+      }
+    },
+    "UserPromptSubmit": {
+      "title": "Devin CLI 3000.16.16 UserPromptSubmit reply",
+      "definitions": {
+        "Specific": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "hookEventName": {
+              "type": "string",
+              "const": "UserPromptSubmit"
+            },
+            "additionalContext": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hookEventName"
+          ]
+        }
+      },
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "type": "string",
+          "enum": [
+            "approve",
+            "block"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "hookSpecificOutput": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Specific"
+            }
+          ]
+        }
+      }
+    },
+    "SessionStart": {
+      "title": "Devin CLI 3000.16.16 SessionStart reply",
+      "definitions": {
+        "Specific": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "hookEventName": {
+              "type": "string",
+              "const": "SessionStart"
+            },
+            "additionalContext": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "hookEventName"
+          ]
+        }
+      },
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "type": "string",
+          "enum": [
+            "approve",
+            "block"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "hookSpecificOutput": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Specific"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -3,7 +3,7 @@
 // packed npm bin and the host CLIs; no src/ import.
 //
 // build release-out -> npm pack -> npm i -g into a prefix under a dir WITH A SPACE -> install each host CLI that npm can
-// install without login into the same prefix. Then, for each of the 11 agents, in its own HOME (also with a space):
+// install without login into the same prefix. Then, for each of the 12 agents, in its own HOME (also with a space):
 //   setup    context-mode setup --yes --agents <a> --json   (status PASS, every check ok)
 //   doctor   context-mode doctor --agents <a> --json       (exit 0, every check ok)
 //   hook     the host's PreToolUse (deny rows) or PostToolUse (replace rows) payload for a 200 KB shell cat, piped into
@@ -43,6 +43,8 @@ const HOSTS = [
   { id: "zcode", why: "ZCode CLI has no npm package; setup writes its config file" },
   // ADR-0026 (D-OMP-CI-1): OMP installs from its own script, not npm; the M7 CI job adds that step.
   { id: "omp", why: "OMP installs from its own install script (Bun runtime); the ci.yml OMP job runs it" },
+  // D-DEVIN-ROW-1: Devin CLI installs from its own script and needs a login; setup writes its config files.
+  { id: "devin", why: "Devin CLI has no npm package and needs a login; setup writes its config files" },
 ];
 
 // How each host names its events and shell tool, and which saving effect it shows (from the host docs and
@@ -59,7 +61,11 @@ const HOOKS = {
   pi: { effect: "replace", event: "tool_result", tool: "bash", shape: "pi" },
   opencode: { effect: "deny", event: "execute.before", tool: "bash", shape: "opencode" },
   omp: { effect: "replace", event: "tool_result", tool: "bash", shape: "pi" }, // ADR-0026: the Pi wire
+  devin: { effect: "replace", event: "PostToolUse", tool: "exec", shape: "devin" }, // D-DEVIN-REPLACE-1: updatedToolOutput
 };
+
+/** D-DEVIN-ROW-1: Devin CLI's config dir: %APPDATA%\\devin on Windows, ~/.config/devin elsewhere. */
+const devinDir = (home, env) => (WIN ? path.join(env.APPDATA || path.join(home, "AppData", "Roaming"), "devin") : path.join(home, ".config", "devin"));
 
 const results = []; // { agent, step, ok, detail }
 const record = (agent, step, ok, detail = "") => {
@@ -210,6 +216,7 @@ function registeredHook(id, home, project, notes, env = process.env) {
   else if (id === "vscode") file = path.join(home, ".copilot", "hooks", "context-mode-vscode.json");
   else if (id === "kiro") file = path.join(home, ".kiro", "hooks", "context-mode.json");
   else if (id === "zcode") file = path.join(home, ".zcode", "cli", "config.json");
+  else if (id === "devin") file = path.join(devinDir(home, env), "config.json");
   if (!file) { // pi, opencode, omp: in-process plugins, no hook command in the host config
     notes.push("in-process agent: no hook command in the host config; ran hook.mjs from the package as doctor hook-runs does");
     return `"${process.execPath}" "${path.join(pkgDir, "hook.mjs")}" --agent ${id}`;
@@ -234,6 +241,7 @@ function registeredServer(id, home, project, notes, env = process.env) {
     case "vscode": return fix(readJson(vscodeMcpFile(home, env)).servers["context-mode"]);
     case "kiro": return fix(readJson(path.join(home, ".kiro", "settings", "mcp.json")).mcpServers["context-mode"]);
     case "zcode": return fix(readJson(path.join(home, ".zcode", "cli", "config.json")).mcp.servers["context-mode"]);
+    case "devin": return fix(readJson(path.join(devinDir(home, env), "mcp_config.json")).mcpServers["context-mode"]);
     case "opencode": {
       const [command, ...args] = readJson(path.join(home, ".config", "opencode", "opencode.json")).mcp["context-mode"].command;
       return fix({ command, args });
@@ -263,6 +271,8 @@ function payloadFor(id, cwd, text) {
     case "copilot": return { sessionId: session, timestamp: Date.now(), cwd, toolName: tool, toolArgs: JSON.stringify(input), toolResult: { resultType: "success", textResultForLlm: text } };
     case "pi": return { type: event, sessionId: session, cwd, toolName: tool, input, content: text, isError: false };
     case "opencode": return { type: event, sessionID: session, directory: cwd, tool, args: input };
+    // D-DEVIN-ROW-1: Devin sends no cwd (the hook runs in the project root) and tool_response {success, output, error}.
+    case "devin": return { hook_event_name: event, session_id: session, prompt_id: "p1", tool_name: tool, tool_input: input, tool_use_id: "tooluse_matrix", tool_response: { success: true, output: text, error: null } };
     default: throw new Error(`unknown shape ${shape}`);
   }
 }
