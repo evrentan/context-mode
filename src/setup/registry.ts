@@ -7,7 +7,7 @@ import path from "node:path";
 import { ADAPTERS, getAdapter } from "../adapters/table.ts";
 import { AGENT_HOME_DIR, PLUGIN_MARKETPLACE_NAME, HOST_NODE_COMMAND, HOST_PLUGINS_DIR_NAME, INSTALLED_PLUGINS_FILE, MCP_ENV_FIELD, OPENCODE_BASE_CONFIG_FILE, OWN_MCP_ENTRY, SERVER_KEY, SETUP_BACKUP_DIR_NAME, TOOL_ORDER } from "../core/contracts/constants.ts";
 import type { AgentId, AdapterRow, HostConfigFormat } from "../core/contracts/types.ts";
-import { claudeDirOf, claudeProfileEnv, copilotDirOf, geminiDirOf, kiroDirOf, opencodeCacheDirOf, opencodeDirOf, ownMcpFileOf } from "../core/project/config-dir.ts";
+import { claudeDirOf, claudeProfileEnv, copilotDirOf, devinDirOf, geminiDirOf, kiroDirOf, opencodeCacheDirOf, opencodeDirOf, ownMcpFileOf } from "../core/project/config-dir.ts";
 import { ownMcpValue } from "../core/ops/host-config.ts";
 import { ompImportFiles } from "../core/ops/omp-import.ts";
 import { HOOK_SHAPES, type JsonObject } from "./hook-shapes.ts";
@@ -65,6 +65,7 @@ const CODEX_DIR = ".codex";
 const COPILOT_DIR = ".copilot";
 const KIRO_DIR = AGENT_HOME_DIR.kiro[0];
 const OPENCODE_HOME_SEGS = AGENT_HOME_DIR.opencode;
+const DEVIN_HOME_SEGS = AGENT_HOME_DIR.devin;
 
 /** D-N5-CODEX-HOME-1: a path under HOME as the agent reads it. Codex reads config.toml, hooks.json and skills/
  *  from $CODEX_HOME (default ~/.codex), so a ".codex/..." path moves under CODEX_HOME when it is set. */
@@ -78,6 +79,8 @@ function agentPath(ctx: SetupContext, id: AgentId, rel: string | readonly string
   if (id === "kiro" && segs[0] === KIRO_DIR) return path.join(kiroDirOf(ctx.env, ctx.home), ...segs.slice(1));
   // D-WIN-OPENCODE-DIR-1: OpenCode's dir is $OPENCODE_CONFIG_DIR, else $XDG_CONFIG_HOME/opencode, else ~/.config/opencode.
   if (id === "opencode" && segs[0] === OPENCODE_HOME_SEGS[0] && segs[1] === OPENCODE_HOME_SEGS[1]) return path.join(opencodeDirOf(ctx.env, ctx.home), ...segs.slice(2));
+  // #1502: Devin's dir is %APPDATA%\\devin on win32, ~/.config/devin elsewhere.
+  if (id === "devin" && segs[0] === DEVIN_HOME_SEGS[0] && segs[1] === DEVIN_HOME_SEGS[1]) return path.join(devinDirOf(ctx.env, ctx.home, ctx.platform ?? process.platform), ...segs.slice(2));
   return path.join(ctx.home, ...segs);
 }
 

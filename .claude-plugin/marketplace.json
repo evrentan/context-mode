@@ -1,5 +1,5 @@
 {
-  "description": "Context window saver for 11 coding agents. Local and free: sandboxed code execution, FTS5 search, session continuity.",
+  "description": "Context window saver for 12 coding agents. Local and free: sandboxed code execution, FTS5 search, session continuity.",
   "name": "context-mode",
   "owner": {
     "name": "context-mode"
@@ -10,7 +10,7 @@
         "name": "Mert Koseoglu",
         "url": "https://github.com/mksglu/context-mode#readme"
       },
-      "description": "Context window saver for 11 coding agents. Local and free: sandboxed code execution, FTS5 search, session continuity.",
+      "description": "Context window saver for 12 coding agents. Local and free: sandboxed code execution, FTS5 search, session continuity.",
       "name": "context-mode",
       "source": "./plugins/claude-code",
       "version": "2.2.17",
@@ -26,6 +26,7 @@
         "kiro",
         "zcode",
         "omp",
+        "devin",
         "mcp",
         "context-window",
         "sandbox",

@@ -1,6 +1,6 @@
 # Install context-mode v2
 
-context-mode supports 11 agents. Use your agent's own install command. Each line below is the native command, then the native update command. After it, run the check: `context-mode doctor`.
+context-mode supports 12 agents. Use your agent's own install command. Each line below is the native command, then the native update command. After it, run the check: `context-mode doctor`.
 
 The agents with no install command of their own use the npm route: `npm i -g context-mode`, then `context-mode setup`.
 
@@ -22,9 +22,9 @@ The agents with no install command of their own use the npm route: `npm i -g con
 | OMP | `omp plugin install context-mode` | `omp plugin upgrade context-mode` |
 | OpenCode | `opencode plugin add context-mode` (1.19: `opencode plugin context-mode --global`) | `opencode plugin update` (1.19: `opencode plugin context-mode --global --force`) |
 | ZCode | `zcode plugins marketplace add mksglu/context-mode`, then `zcode plugins install context-mode@context-mode` | `zcode plugins update context-mode@context-mode` |
-| Copilot CLI, Kiro, VS Code | `npm i -g context-mode`, then `context-mode setup --agents <id>` | `context-mode upgrade` |
+| Copilot CLI, Kiro, VS Code, Devin CLI | `npm i -g context-mode`, then `context-mode setup --agents <id>` | `context-mode upgrade` |
 
-Fallback for any agent, and the only route for Copilot CLI, Kiro and VS Code:
+Fallback for any agent, and the only route for Copilot CLI, Kiro, VS Code and Devin CLI:
 
 ```sh
 npm i -g context-mode
@@ -78,6 +78,7 @@ Each page gives one command, what setup changes, how to check it, how to remove 
 |---|---|---|---|
 | Claude Code | [claude-code.md](./claude-code.md) | `claude plugin marketplace add` + `plugin install` | yes, 2.1.309 |
 | Codex | [codex.md](./codex.md) | writes `~/.codex/config.toml`, `~/.codex/hooks.json`, skills | yes, 0.164.0 |
+| Devin CLI | [devin.md](./devin.md) | writes `~/.config/devin/mcp_config.json`, the `hooks` and `permissions.allow` keys of `~/.config/devin/config.json`, skills | config only: setup in a temporary HOME; hooks fired in a logged-in Devin 3000.16.16 session |
 | Copilot CLI | [copilot-cli.md](./copilot-cli.md) | `copilot mcp add`, writes hooks and skills | yes, 1.0.103 |
 | Gemini CLI | [gemini.md](./gemini.md) | `gemini extensions link --consent` | yes, 0.65.0 |
 | Kiro | [kiro.md](./kiro.md) | writes `~/.kiro/settings/mcp.json`, hooks and skills | config only: Kiro not installed |
@@ -107,6 +108,7 @@ Every agent gets hooks and the skills `/ctx-doctor`, `/ctx-stats`, `/ctx-upgrade
 | Copilot CLI | `~/.copilot/hooks/context-mode.json` | `~/.copilot/skills` | R | pass: 203,669 -> 384 | 2026-10-26 | 1.0.103 | partly: MCP tool-name prefix not checked |
 | VS Code (Copilot) | `~/.copilot/hooks/context-mode-vscode.json` | `~/.agents/skills` | D | pass: 204,513 -> 560 | 2026-10-26 | not run | partly: no loader run |
 | Kiro | `~/.kiro/hooks/context-mode.json` | `~/.kiro/skills` | D | pass: 183,551 -> 242 | 2026-10-26 | not installed | partly: stdin payload from adapter, not docs |
+| Devin CLI | `~/.config/devin/config.json` `hooks` | `~/.config/devin/skills` | R | pass: 348,945 -> 166 | 2026-12-13 | 3000.16.16 | partly: output replace (`updatedToolOutput`) checked live, not in the docs |
 | ZCode | `~/.zcode/cli/config.json` `hooks` | `~/.zcode/skills` | D | pass: 169,068 -> 443 | 2026-10-26 | not installed | partly: skills dir not in docs |
 | Pi | plugin inside the agent `pi/index.js` | package `skills/` | R | pass: 200,062 -> 160 | 2026-10-26 | 0.73.1 | yes: docs shipped in the installed package |
 | OpenCode | plugin inside the agent `opencode/plugin.js` | `~/.config/opencode/skills` | D | pass: 198,645 -> 235 | 2026-10-26 | not installed | partly: plugin tool name unproven live |

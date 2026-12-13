@@ -2,7 +2,7 @@
 // ADR-0020: the one host hook shape per spawn agent (impl/10 §1.5), with the hook command given by the caller.
 // build/manifests.ts writes these with the package-relative command; setup writes them with the absolute one.
 // pi and opencode are in process (no file). Matcher text comes from composeMatcher (no regex is compiled here).
-import { KIRO_TOOL_MATCHERS, SERVER_KEY } from "../core/contracts/constants.ts";
+import { DEVIN_ALLOW_KEY, DEVIN_OWN_TOOLS_RULE, DEVIN_PERMISSIONS_KEY, KIRO_TOOL_MATCHERS, SERVER_KEY } from "../core/contracts/constants.ts";
 import type { AdapterRow, AgentId } from "../core/contracts/types.ts";
 import { composeMatcher } from "../core/ops/doctor-config.ts";
 
@@ -73,4 +73,6 @@ export const HOOK_SHAPES: Readonly<Record<AgentId, ((row: AdapterRow, cmd: strin
   pi: null,
   opencode: null,
   omp: null, // ADR-0026: in-process like pi
+  // #1502: "hooks" key of ~/.config/devin/config.json, plus the allow rule for our own MCP tools in the same file.
+  devin: (row, cmd) => ({ ...nestedShape(row, cmd, seconds(row), true), [DEVIN_PERMISSIONS_KEY]: { [DEVIN_ALLOW_KEY]: [DEVIN_OWN_TOOLS_RULE] } }),
 };

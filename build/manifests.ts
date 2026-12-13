@@ -147,6 +147,7 @@ const HOOK_SHAPES: Readonly<Record<AgentId, ((row: AdapterRow) => JsonObject) | 
   pi: null,
   opencode: null,
   omp: null, // ADR-0026: in-process like pi
+  devin: (row) => nestedShape(row, seconds(row), true), // #1502: Claude nested shape, timeout in seconds
 };
 
 // D-FU-RM-GEMINI-1: Gemini reads only hooks/hooks.json; every other host reads hooks/<id>.json.

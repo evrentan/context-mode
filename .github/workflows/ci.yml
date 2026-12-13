@@ -259,4 +259,4 @@ jobs:
       - run: omp --version
         name: omp version (D-OMP-CI-2)
       - run: node e2e/checks/windows-hosts.mjs
-        name: 11 agents x setup, doctor, hook, MCP handshake from the packed package
+        name: 12 agents x setup, doctor, hook, MCP handshake from the packed package

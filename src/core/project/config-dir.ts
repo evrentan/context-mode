@@ -6,6 +6,8 @@ import { basename, dirname, join, posix, resolve, win32 } from "node:path";
 import { AGENT_HOME_DIR, UPGRADE_HOST_COMMAND, OPENCODE1_UPDATE_COMMAND, APPDATA_ENV, CONFIG_TOML_FILE, SETUP_BACKUP_DIR_NAME, SETUP_MANIFEST_FILE, CLAUDE_CONFIG_DIR_ENV, CODEX_HOME_ENV, COPILOT_HOME_ENV, GEMINI_CLI_HOME_ENV, DATA_DIR_ENV, DATA_ROOT, HOST_PLUGINS_DIR_NAME, PLUGIN_CACHE_DIR_NAME, KIRO_HOME_ENV, OMP_APP_DIR, OMP_PLUGINS_DIR, OPENCODE_CONFIG_DIR_ENV, PI_AGENT_DIR, PI_AGENT_DIR_ENV, PI_CONFIG_DIR_ENV, VSCODE_USER_DIR_SEGMENTS, XDG_CACHE_HOME_ENV, XDG_CONFIG_HOME_ENV, XDG_DATA_HOME_ENV, OPENCODE_CACHE_HOME_SEGS } from "../contracts/constants.ts";
 import { CtxError } from "../contracts/errors.ts";
 
+const DEVIN_DIR_NAME = "devin"; // #1502: %APPDATA%\\devin on win32
+
 /** The one home rule. An empty value counts as unset; null when nothing is set (D-M3-F-8).
  *  POSIX (D-M1-T3-1): HOME, then USERPROFILE.
  *  win32 (D-WIN-HOME-2): USERPROFILE, then HOMEDRIVE+HOMEPATH, then HOME. Every host CLI is a Node program that takes its
@@ -88,6 +90,16 @@ export function copilotDirOf(env: NodeJS.ProcessEnv, home: string): string {
 export function geminiDirOf(env: NodeJS.ProcessEnv, home: string): string {
   const dir = env[GEMINI_CLI_HOME_ENV];
   return join(dir !== undefined && dir !== "" ? dir : home, ...AGENT_HOME_DIR.gemini);
+}
+
+/** #1502: the dir Devin CLI reads config.json, mcp_config.json and skills/ from: %APPDATA%\\devin on win32 (else
+ *  <home>\\AppData\\Roaming\\devin), <home>/.config/devin elsewhere (docs.devin.ai/cli/extensibility/hooks/overview,
+ *  mcp/configuration). `platform` is a parameter so the rule is tested on every OS. */
+export function devinDirOf(env: NodeJS.ProcessEnv, home: string, platform: NodeJS.Platform = process.platform): string {
+  const set = (v: string | undefined): v is string => v !== undefined && v !== "";
+  const p = platform === "win32" ? win32 : posix;
+  if (platform === "win32") return p.join(set(env[APPDATA_ENV]) ? env[APPDATA_ENV] : p.join(home, "AppData", "Roaming"), DEVIN_DIR_NAME);
+  return p.join(home, ...AGENT_HOME_DIR.devin);
 }
 
 /** D-WIN-KIRO-HOME-1: the dir Kiro CLI V3 reads hooks/, settings/mcp.json, skills/ and agents/ from: $KIRO_HOME when it is an
@@ -225,6 +237,7 @@ export function vscodeUserDirOf(env: NodeJS.ProcessEnv, home: string, platform: 
  *  and plugin-root get this path. */
 export function ownMcpFileOf(agent: string, file: readonly string[], env: NodeJS.ProcessEnv, home: string): string {
   if (agent === "kiro") return join(kiroDirOf(env, home), ...file.slice(1)); // D-WIN-KIRO-HOME-1: file = [".kiro", ...]
+  if (agent === "devin") return join(devinDirOf(env, home), ...file.slice(AGENT_HOME_DIR.devin.length)); // #1502: file = [".config", "devin", ...]
   return agent === "vscode" ? join(vscodeUserDirOf(env, home), ...file) : join(home, ...file);
 }
 

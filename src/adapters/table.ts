@@ -14,6 +14,7 @@ import * as kiro from "./kiro.ts";
 import * as zcode from "./zcode.ts";
 import * as pi from "./pi.ts";
 import * as opencode from "./opencode.ts";
+import * as devin from "./devin.ts";
 
 const CLAUDE_EVENTS = { SessionStart: "SessionStart", UserPromptSubmit: "UserPromptSubmit", PreToolUse: "PreToolUse", PostToolUse: "PostToolUse" };
 const CLAUDE_TOOLS = { shell: ["Bash"], read: ["Read"], grep: ["Grep"], webfetch: ["WebFetch"], edit: ["Write", "Edit", "NotebookEdit"] };
@@ -122,6 +123,18 @@ export const ADAPTERS: readonly AdapterRow[] = Object.freeze([
     hookChannel: { kind: "in-process", path: "omp/index.js" }, skillChannel: { kind: "package", path: "skills" }, // D-OMP-SKILLS-1
     decode: pi.decodeOmp, encode: pi.encode, checkPermission: pi.checkPermission, // D-OMP-FIRE-1: agent omp in rows
   },
+  {
+    // #1502: Devin CLI reads Claude-shape hooks from the "hooks" key of ~/.config/devin/config.json and its MCP servers from
+    // ~/.config/devin/mcp_config.json. Live on 3000.16.16: permissionDecision deny, additionalContext and PostToolUse
+    // updatedToolOutput all reach the model (D-DEVIN-REPLACE-1). SessionStart sends no compact source, so PreCompact sets the
+    // pending flag. Skills: ~/.config/devin/skills/<name>/SKILL.md.
+    id: "devin", installMode: "hooks+mcp", projectSource: "spawn-cwd", toolNamePrefix: devin.TOOL_NAME_PREFIX,
+    nativeTools: { shell: [...devin.SHELL_TOOL_NAMES], read: [...devin.READ_TOOL_NAMES], grep: [...devin.GREP_TOOL_NAMES], webfetch: [...devin.WEBFETCH_TOOL_NAMES], edit: [...devin.EDIT_TOOL_NAMES] },
+    execReadOnlyHint: false, eventMap: { ...CLAUDE_EVENTS, PreCompact: "PreCompact" },
+    compactDelivery: "pending-flag", compactSummary: "none", hookTimeoutMs: HOOK_TIMEOUT_MS, denyChannel: "deny-reason",
+    hookChannel: { kind: "home-file", path: ".config/devin/config.json" }, skillChannel: { kind: "home-dir", path: ".config/devin/skills" },
+    decode: devin.decode, encode: devin.encode,
+  },
 ] satisfies Row[]);
 
 const BY_ID = new Map<AgentId, AdapterRow>(ADAPTERS.map((r) => [r.id, r]));
@@ -132,7 +145,7 @@ const BY_ID = new Map<AgentId, AdapterRow>(ADAPTERS.map((r) => [r.id, r]));
 // gemini: AfterTool decision deny + reason replaces the result (D-HA-GEMINI-REPLACE-1).
 // opencode: the plugin sets result.content (2.x) or output.output (1.19) in-process; both hosts read that object back
 // after the hook (D-R54-OC-REPLACE-1, #1347). Not in DUMP_REPLACE_ROWS: execute.before can deny a large cat first.
-const REPLACE_ROWS: ReadonlySet<AgentId> = new Set<AgentId>(["claude-code", "gemini", "copilot-cli", "pi", "opencode", "omp"]); // omp: the Pi tool_result rewrite (ADR-0026)
+const REPLACE_ROWS: ReadonlySet<AgentId> = new Set<AgentId>(["claude-code", "gemini", "copilot-cli", "pi", "opencode", "omp", "devin"]); // omp: the Pi tool_result rewrite (ADR-0026); devin: updatedToolOutput (D-DEVIN-REPLACE-1)
 
 export function hasReplace(row: AdapterRow): boolean {
   return REPLACE_ROWS.has(row.id);
@@ -141,7 +154,7 @@ export function hasReplace(row: AdapterRow): boolean {
 // D-HA-GEMINI-DUMP-1: rows where a one-file shell dump over the cap runs and PostToolUse replaces it (D-M7-RR-1).
 // gemini is out: its BeforeTool deny stops the tool before it runs (gemini-cli docs/hooks/reference.md BeforeTool),
 // so a large `cat` is denied with the Read redirect, as on every other deny host.
-const DUMP_REPLACE_ROWS: ReadonlySet<AgentId> = new Set<AgentId>(["claude-code", "copilot-cli", "pi", "omp"]);
+const DUMP_REPLACE_ROWS: ReadonlySet<AgentId> = new Set<AgentId>(["claude-code", "copilot-cli", "pi", "omp", "devin"]);
 
 export function dumpRunsThenReplaces(row: AdapterRow): boolean {
   return DUMP_REPLACE_ROWS.has(row.id) && hasReplace(row);
@@ -149,7 +162,7 @@ export function dumpRunsThenReplaces(row: AdapterRow): boolean {
 
 // DECISIONS-r11 (B): rows whose encode carries a UserPromptSubmit hint as additionalContext. Only these rows
 // get turn-boundary recall after a compaction; pi and opencode keep their one compact path (ADR-0001).
-const RECALL_ROWS: ReadonlySet<AgentId> = new Set<AgentId>(["claude-code", "codex", "gemini", "qwen", "copilot-cli", "vscode", "zcode", "kiro"]); // D-R33-KIRO-RECALL-1
+const RECALL_ROWS: ReadonlySet<AgentId> = new Set<AgentId>(["claude-code", "codex", "gemini", "qwen", "copilot-cli", "vscode", "zcode", "kiro", "devin"]); // D-R33-KIRO-RECALL-1; devin: additionalContext on UserPromptSubmit (live, #1502)
 
 export function hasRecall(row: AdapterRow): boolean {
   return RECALL_ROWS.has(row.id);

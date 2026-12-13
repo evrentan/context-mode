@@ -291,7 +291,7 @@ export const LIVE_MODEL = "claude-sonnet-5";
 export const LIVE_EFFORT = "low";
 export const LIVE_BUDGET_USD = 0.25;
 export const LIVE_SKIP_LIMIT = 3;
-export const README_MAX_LINES = 700; // ADR-0015: CI cap on README.md length (D-README-THESIS-1: 200 -> 400; D-README-DWELL-1: 400 -> 600; D-TIC-README-1: 600 -> 650; D-TIC-README-3: 650 -> 700)
+export const README_MAX_LINES = 721; // ADR-0015: CI cap on README.md length (D-README-THESIS-1: 200 -> 400; D-README-DWELL-1: 400 -> 600; D-TIC-README-1: 600 -> 650; D-TIC-README-3: 650 -> 700; D-DEVIN-README-1: 700 -> 721)
 
 // Enforcement (M3; impl/08 §2.3 step 2a, §2.4, §6.1 steps 3, 5b, 5d, 6, §6.2; DEVIATIONS D-M3-arch-5:
 // the text templates are fixed strings here; the Read deny is a src/prompt template, D-DU-DENY-1).
@@ -426,6 +426,7 @@ const READ_IMAGES_AND_PDF: readonly ReadMediaType[] = Object.freeze([...READ_IMA
 export const READ_MEDIA_BY_AGENT: Readonly<Record<AgentId, readonly ReadMediaType[]>> = Object.freeze({
   "claude-code": READ_IMAGES_AND_PDF, gemini: READ_IMAGES_AND_PDF, qwen: READ_IMAGES_AND_PDF, opencode: READ_IMAGES_AND_PDF,
   pi: READ_IMAGES, omp: READ_IMAGES, vscode: READ_IMAGES, zcode: READ_IMAGES, "copilot-cli": [], codex: [], kiro: [],
+  devin: [], // #1502: Devin read returns a <file-view> text block; no media path checked
 });
 
 // impl/09 §4 hooks dispatch (DEVIATIONS D-M3-H2-1..6). Keys and texts the dispatch reads; no numbers.
@@ -709,6 +710,7 @@ export const AGENT_HOME_DIR: Readonly<Record<AgentId, readonly string[]>> = Obje
   "claude-code": [".claude"], codex: [".codex"], gemini: [".gemini"], qwen: [".qwen"], "copilot-cli": [".copilot"],
   vscode: [".vscode"], kiro: [".kiro"], zcode: [".zcode"], pi: [".pi"], opencode: [".config", "opencode"],
   omp: [".omp"], // ADR-0026: OMP data and plugins live under ~/.omp
+  devin: [".config", "devin"], // #1502: Devin CLI user config (%APPDATA%\\devin on Windows, devinDirOf)
 });
 export const UPGRADE_RESTART_LINE = "restart needed"; // impl/07 §6 step 8
 export const UPGRADE_HOST_AREA = "host update"; // impl/07 §6 step 4
@@ -830,6 +832,8 @@ export const HOOK_HOST_FILE: Readonly<Record<AgentId, {
   pi: null,
   opencode: null,
   omp: null, // ADR-0026: in-process, no hook file
+  // #1502: Devin reads user hooks from the "hooks" key of ~/.config/devin/config.json, Claude nested shape, timeout in seconds.
+  devin: { root: "home", file: [".config", "devin", "config.json"], key: ["hooks"], shape: "nested", timeoutKey: "timeout", matcher: true },
 });
 export const TOOL_HOOK_EVENTS: readonly string[] = Object.freeze(["PreToolUse", "PostToolUse"]); // canonical events that carry the matcher
 export const HOOK_MATCHER_FIELD = "matcher";
@@ -932,6 +936,7 @@ export const UPGRADE_HOST_COMMAND: Readonly<Record<AgentId, string>> = Object.fr
   vscode: "npm i -g context-mode && context-mode setup --agents vscode",
   kiro: "npm i -g context-mode && context-mode setup --agents kiro",
   zcode: "npm i -g context-mode && context-mode setup --agents zcode",
+  devin: "npm i -g context-mode && context-mode setup --agents devin",
 });
 // D-1482-OC1-UPDATE-1 (#1482): OpenCode 1.19 (opencode-ai 1.19.6) updates a plugin with `plugin <module> --global --force`;
 // its `plugin update` installs the npm package `update`. The 1.19 loader calls `server`, so the entry knows the line.
@@ -1137,7 +1142,14 @@ export const OWN_MCP_ENTRY: Readonly<Partial<Record<AgentId, OwnMcpEntry>>> = Ob
     file: [".zcode", "cli", "config.json"], key: ["mcp", "servers", SERVER_KEY],
     fields: { type: "stdio", enabled: true, timeoutMs: EXEC_TIMEOUT_MS }, also: [[ZCODE_MCP_FEATURE_KEY, true]],
   },
+  // #1502: Devin CLI user MCP servers, docs.devin.ai/cli/extensibility/mcp/configuration ({mcpServers: {<name>: {command, args}}}).
+  devin: { file: [".config", "devin", "mcp_config.json"], key: ["mcpServers", SERVER_KEY] },
 });
+// #1502: Devin asks before each MCP tool call and refuses it in -p mode; this permissions.allow rule (glob, Devin permissions
+// reference "mcp__server__*") lets our own tools run. Setup merges it into the hooks file, ~/.config/devin/config.json.
+export const DEVIN_PERMISSIONS_KEY = "permissions";
+export const DEVIN_ALLOW_KEY = "allow";
+export const DEVIN_OWN_TOOLS_RULE = "mcp__" + SERVER_KEY + "__*";
 
 // ctx_doctor report env lines (impl/07 §4, ADR-0014 §3; DEVIATIONS D-M5-O3-1). Header, rule, FAIL string and
 // stored-report pointer are REPORT_HEADER, REPORT_HEADER_RULE, DOCTOR_FAIL_LINE, REPORT_REST_PREFIX above.

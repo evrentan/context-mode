@@ -39,6 +39,7 @@ function sourceOf(agent: AgentId): ProjectSourceKind {
     case "qwen":
     case "zcode":
     case "opencode":
+    case "devin": // #1502: Devin starts the MCP server and the hooks in the project root
       return "spawn-cwd";
     case "pi":
     case "omp": // ADR-0026: OMP passes ctx.cwd like Pi

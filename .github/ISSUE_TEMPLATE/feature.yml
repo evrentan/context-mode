@@ -21,6 +21,7 @@ body:
         - pi
         - opencode
         - omp
+        - devin
     validations:
       required: true
   - type: textarea

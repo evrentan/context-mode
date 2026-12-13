@@ -56,6 +56,8 @@ export function hookSample(id: AgentId, cwd: string, text: string): HookSample {
     case "opencode":
       // D-R54-OC-REPLACE-1 (#1347): a replace row gets execute.after with the output the plugin passes on.
       return { effect, payload: { type: event, sessionID: SAMPLE_SESSION, directory: cwd, tool, args: command, ...(effect === "replace" ? { output: text } : {}) } };
+    case "devin": // #1502: tool_response {success, output, error}
+      return { effect, payload: { hook_event_name: event, session_id: SAMPLE_SESSION, cwd, tool_name: tool, tool_input: command, ...(effect === "replace" ? { tool_response: { success: true, output: text, error: null } } : {}) } };
     case "codex":
     case "qwen":
     case "vscode":
