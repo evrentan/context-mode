@@ -2037,6 +2037,14 @@ describe("ADR-0020 adapters", () => {
   // D-DEVIN-ROW-1, D-DEVIN-REPLACE-1 (#1502): payloads as Devin CLI 3000.16.16 sent them live (hook_event_name, session_id,
   // prompt_id, tool_name, tool_input, tool_use_id; no cwd; tool_response {success, output, error}).
   describe("D-DEVIN-ROW-1 devin adapter", () => {
+    test("devinDirOf: %APPDATA%\\devin on Windows (AppData\\Roaming without it), ~/.config/devin elsewhere", async () => {
+      const { devinDirOf } = await import("../src/core/project/config-dir.ts");
+      assert.equal(devinDirOf({ APPDATA: "C:\\Users\\u\\AppData\\Roaming" }, "C:\\Users\\u", "win32"), "C:\\Users\\u\\AppData\\Roaming\\devin");
+      assert.equal(devinDirOf({}, "C:\\Users\\u", "win32"), "C:\\Users\\u\\AppData\\Roaming\\devin");
+      assert.equal(devinDirOf({ APPDATA: "" }, "C:\\Users\\u", "win32"), "C:\\Users\\u\\AppData\\Roaming\\devin");
+      assert.equal(devinDirOf({ APPDATA: "/ignored" }, "/home/u", "linux"), "/home/u/.config/devin");
+      assert.equal(devinDirOf({}, "/Users/u", "darwin"), "/Users/u/.config/devin");
+    });
     const { decode, encode, TOOL_NAME_PREFIX, PROJECT_DIR_ENV } = devin;
     const base = { session_id: "d-1", prompt_id: "p-1" };
     const withProject = (dir, fn) => {

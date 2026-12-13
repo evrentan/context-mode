@@ -1,4 +1,4 @@
-Manual setup for devin. Put this in <HOME>/.config/devin/mcp_config.json
+Manual setup for devin. Put this in <DEVIN_DIR>/mcp_config.json
 (If the folder or file is missing, create it. If the file exists, add the context-mode entry
 and keep the rest. These paths are for this machine.)
 
@@ -15,10 +15,10 @@ and keep the rest. These paths are for this machine.)
   }
 }
 
-Hooks: add the hook block from `context-mode setup --print devin --json` to <HOME>/.config/devin/config.json
+Hooks: add the hook block from `context-mode setup --print devin --json` to <DEVIN_DIR>/config.json
 (keep your own entries).
 
-Skill: put this in <HOME>/.config/devin/skills/ctx-doctor/SKILL.md:
+Skill: put this in <DEVIN_DIR>/skills/ctx-doctor/SKILL.md:
 
 ---
 name: ctx-doctor
@@ -27,7 +27,7 @@ disable-model-invocation: true
 ---
 Call the mcp__context-mode__ctx_doctor tool and show its table to the user unchanged. If a row failed, list the fixes it names, in order.
 
-Skill: put this in <HOME>/.config/devin/skills/ctx-stats/SKILL.md:
+Skill: put this in <DEVIN_DIR>/skills/ctx-stats/SKILL.md:
 
 ---
 name: ctx-stats
@@ -36,7 +36,7 @@ disable-model-invocation: true
 ---
 Call the mcp__context-mode__ctx_stats tool and show the text block of its reply to the user unchanged, inside a code block so the columns stay aligned. Add one sentence under it that names the largest saving.
 
-Skill: put this in <HOME>/.config/devin/skills/ctx-upgrade/SKILL.md:
+Skill: put this in <DEVIN_DIR>/skills/ctx-upgrade/SKILL.md:
 
 ---
 name: ctx-upgrade
